@@ -4,7 +4,7 @@ Documentation=https://github.com/jtroo/kanata
 
 [Service]
 Type=simple
-ExecStart=/home/nazhanys/.cargo/bin/kanata --no-wait -c /home/%u/.config/kanata/kanata.kbd
+ExecStart=%h/.cargo/bin/kanata --no-wait -c %h/.config/kanata/kanata.kbd
 Restart=on-failure
 RestartSec=3
 

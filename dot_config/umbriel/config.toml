@@ -26,6 +26,7 @@ files = [
   # Optional GUI rule overrides
   "cfg/noctalia-rules-studio.toml",
 
-  # Noctalia shell dynamic theme & colors,
+  # Hearth modular shell static theme
+  "theme.toml",
   "noctalia.toml",
 ]

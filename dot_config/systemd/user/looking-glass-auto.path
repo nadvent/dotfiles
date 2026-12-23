@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch for Looking Glass shared memory file
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Path]
+PathChanged=/dev/shm/looking-glass
+Unit=looking-glass-auto.service
+
+[Install]
+WantedBy=graphical-session.target

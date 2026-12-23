@@ -26,7 +26,7 @@ proportional_size = true
 
 [[scratchpad]]
 name = "music"
-spawn_when_empty = "/home/nazhanys/.config/rmpc/scripts/launch_rmpc.sh"
+spawn_when_empty = "${XDG_CONFIG_HOME:-$HOME/.config}/rmpc/scripts/launch_rmpc.sh"
 hide_when_empty = true
 proportional_size = true
 

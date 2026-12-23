@@ -1,0 +1,15 @@
+[Unit]
+Description=Umbriel AC/Battery Display & Effects Power Switcher
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/umbriel-power-mode
+Restart=on-failure
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+Slice=app.slice
+
+[Install]
+WantedBy=graphical-session.target

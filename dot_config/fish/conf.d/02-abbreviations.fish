@@ -119,7 +119,7 @@ if status is-interactive
     abbr -a -p anywhere J '| jq'
     abbr -a -p anywhere NE '2>/dev/null'
 
-    abbr -a -p anywhere .conf '/home/nazhanys/.config/'
+    abbr -a -p anywhere .conf "$HOME/.config/"
 
 
 

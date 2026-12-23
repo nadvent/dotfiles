@@ -11,6 +11,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRY_RUN=0
 INSTALL_CLI=1
+INSTALL_DESKTOP=1
 INSTALL_GUI=1
 INSTALL_RUST=1
 INSTALL_NODE=1
@@ -126,18 +127,18 @@ setup_cli_packages() {
     log_step "Installing CLI, Shell & Development Core Packages"
 
     local CORE_PKGS=(
-        # Build essentials & system utilities
-        base-devel git curl wget rsync jq unzip
+        # Build essentials, dotfile manager & system utilities
+        base-devel git chezmoi curl wget rsync jq unzip unrar cmake ninja
         # Wayland, clipboard, notifications & audio
-        wl-clipboard libnotify pipewire-pulse
+        wl-clipboard wl-clip-persist cliphist libnotify pipewire-pulse wireplumber
         # Python bindings for D-Bus (used by yazi-filemanager1)
         python python-gobject
         # Fish Shell & Navigation
-        fish fastfetch atuin zoxide
-        # Modern CLI alternatives (eza, bat, ripgrep, fd, dust, pydf)
-        eza bat ripgrep fd dust pydf
-        # Terminal Editors & Managers (+ companion previewers ouch, glow)
-        neovim yazi ouch glow lazygit lazydocker github-cli
+        fish fastfetch atuin zoxide fzf
+        # Modern CLI alternatives & system monitors
+        eza bat ripgrep fd dust pydf btop tmux trash-cli tree
+        # Terminal Editors & Managers (+ companion previewers ouch, glow, chafa, resvg)
+        neovim yazi ouch glow chafa resvg lazygit lazydocker github-cli
     )
 
     install_packages "${CORE_PKGS[@]}"
@@ -156,38 +157,78 @@ setup_cli_packages() {
 }
 
 # ------------------------------------------------------------------------------
-# 4. GUI Applications & Fonts
+# 4. Core Desktop, Wayland Compositor & Audio Stack
+# ------------------------------------------------------------------------------
+setup_desktop_packages() {
+    log_step "Installing Core Desktop Stack (Umbriel, Noctalia, Luciole, MPD/RMPC)"
+
+    local DESKTOP_PKGS=(
+        # Noctalia / Umbriel Wayland ecosystem
+        umbriel
+        xdg-desktop-portal-umbriel
+        noctalia
+        noctalia-greeter
+        luciole
+        # XDG portals & desktop helpers
+        xdg-desktop-portal
+        xdg-desktop-portal-gtk
+        polkit-gnome
+        kded6
+        # Screenshots, color picking, brightness & power
+        grim slurp satty
+        ddcutil brightnessctl upower
+        # Thumbnailing & MTP support (Luciole / Yazi)
+        ffmpegthumbnailer poppler gvfs-mtp
+        # Music & Audio stack (MPD + RMPC + native GTK4 picker build deps)
+        mpd mpc mpd-mpris rmpc
+        playerctl pavucontrol
+        gtk4 gtk4-layer-shell libmpdclient
+    )
+
+    local DESKTOP_AUR_PKGS=(
+        xdg-desktop-portal-termfilechooser-hunkyburrito-git
+    )
+
+    install_packages "${DESKTOP_PKGS[@]}"
+    install_packages "${DESKTOP_AUR_PKGS[@]}" || log_warn "Some desktop AUR packages could not be installed automatically."
+}
+
+# ------------------------------------------------------------------------------
+# 5. GUI Applications & Fonts
 # ------------------------------------------------------------------------------
 setup_gui_packages() {
     log_step "Installing GUI Applications, Media & Fonts"
 
     local GUI_PKGS=(
         # Terminal & Document Viewers
-        ghostty zathura zathura-pdf-mupdf
-        # Editors & File Managers
-        zed nautilus
-        # Browsers & Media
-        qutebrowser obs-studio
-        # KDE framework daemon (Umbriel autostart dependency)
-        kded6
+        ghostty zathura zathura-pdf-poppler zathura-cb zathura-djvu zathura-ps
+        # Editors, File Managers & Viewers
+        zed neovide obsidian luciole nautilus loupe mpv
+        # Browsers, Media & Sync
+        qutebrowser obs-studio syncthing
     )
 
     local AUR_PKGS=(
         # Browsers & Utilities from AUR
         zen-browser-bin
         astra-music-bin
-        neovide
-        obsidian
         looking-glass
     )
 
     install_packages "${GUI_PKGS[@]}"
     install_packages "${AUR_PKGS[@]}"
 
-    # Font recommendations (Liga SFMono Nerd Font / Maple Mono)
+    # Fonts (Maple Mono, Material Symbols, Nerd Fonts, Noto/CJK/Emoji)
     local FONT_PKGS=(
         ttf-nerd-fonts-symbols
         ttf-jetbrains-mono-nerd
+        ttf-material-symbols-variable
+        otf-font-awesome
+        inter-font
+        noto-fonts
+        noto-fonts-cjk
+        noto-fonts-emoji
+        maplemono-ttf
     )
     install_packages "${FONT_PKGS[@]}" || log_warn "Some fonts might need manual installation or AUR lookup."
 }
@@ -211,7 +252,7 @@ setup_rust() {
 
     # Cargo bin path
     local CARGO_BIN="${CARGO_HOME:-$HOME/.cargo}/bin"
-    mkdir -p "${CARGO_BIN}"
+    run_cmd mkdir -p "${CARGO_BIN}"
 
     # Install cargo-binstall for fast pre-compiled binary installs
     if ! command -v cargo-binstall >/dev/null 2>&1; then
@@ -307,13 +348,40 @@ setup_assets_and_services() {
         log_warn "Asset management script not found at ${MANAGE_SCRIPT}"
     fi
 
+    # Build native rmpc-picker binary if source is present
+    local RMPC_PICKER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/rmpc/picker"
+    if [[ -f "${RMPC_PICKER_DIR}/Makefile" ]]; then
+        log_info "Building native rmpc-picker..."
+        run_cmd make -C "${RMPC_PICKER_DIR}" || log_warn "Failed to build rmpc-picker (ensure gtk4, gtk4-layer-shell, libmpdclient are installed)."
+    fi
+
     if [[ "${SETUP_SERVICES}" -eq 1 ]]; then
         log_info "Enabling systemd user services..."
         if command -v systemctl >/dev/null 2>&1; then
             run_cmd systemctl --user daemon-reload || true
-            run_cmd systemctl --user enable kanata.service || true
-            run_cmd systemctl --user enable yazi-filemanager1.service || true
-            log_success "User services enabled: kanata.service, yazi-filemanager1.service"
+
+            local USER_UNITS=(
+                kanata.service
+                yazi-filemanager1.service
+                umbriel-layout-notify.service
+                ghostty-tab-theme.path
+                mpd.service
+                mpd-mpris.service
+                rmpc-waveform.service
+                syncthing.service
+            )
+
+            # Optional local units if present
+            for optional_unit in looking-glass-auto.path umbriel-power-mode.service; do
+                if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/${optional_unit}" ]]; then
+                    USER_UNITS+=("${optional_unit}")
+                fi
+            done
+
+            for unit in "${USER_UNITS[@]}"; do
+                run_cmd systemctl --user enable "${unit}" || log_warn "Could not enable ${unit}"
+            done
+            log_success "User services enabled: ${USER_UNITS[*]}"
         fi
     fi
 }
@@ -330,18 +398,19 @@ Usage: $(basename "$0") [OPTIONS]
 Options:
   --all            Run complete bootstrap (default)
   --cli            Install only CLI packages and tools (skips heavy GUI apps)
-  --gui            Install only GUI applications
+  --desktop        Install only core desktop stack (Umbriel, Noctalia, Luciole, MPD/RMPC)
+  --gui            Install only GUI applications and fonts
   --rust           Setup only Rust toolchain and cargo packages
   --node           Setup only Node.js and npm
   --python         Setup only Python and uv
   --yazi           Install only Yazi plugins and companion tools
-  --assets         Deploy only custom scripts and desktop entries
+  --assets         Deploy only custom scripts, desktop entries, and user services
   --dry-run        Print commands that would be executed without running them
   -h, --help       Show this help message
 
 Examples:
   ./bootstrap.sh --all
-  ./bootstrap.sh --cli --assets
+  ./bootstrap.sh --cli --desktop --assets
   ./bootstrap.sh --dry-run
 EOF
 }
@@ -352,6 +421,7 @@ parse_args() {
         case "$1" in
             --all)
                 INSTALL_CLI=1
+                INSTALL_DESKTOP=1
                 INSTALL_GUI=1
                 INSTALL_RUST=1
                 INSTALL_NODE=1
@@ -363,15 +433,23 @@ parse_args() {
                 ;;
             --cli)
                 if [[ "${explicit}" -eq 0 ]]; then
-                    INSTALL_CLI=1; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
+                    INSTALL_CLI=1; INSTALL_DESKTOP=0; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
                 else
                     INSTALL_CLI=1
                 fi
                 shift
                 ;;
+            --desktop)
+                if [[ "${explicit}" -eq 0 ]]; then
+                    INSTALL_CLI=0; INSTALL_DESKTOP=1; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
+                else
+                    INSTALL_DESKTOP=1
+                fi
+                shift
+                ;;
             --gui)
                 if [[ "${explicit}" -eq 0 ]]; then
-                    INSTALL_CLI=0; INSTALL_GUI=1; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
+                    INSTALL_CLI=0; INSTALL_DESKTOP=0; INSTALL_GUI=1; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
                 else
                     INSTALL_GUI=1
                 fi
@@ -379,7 +457,7 @@ parse_args() {
                 ;;
             --rust)
                 if [[ "${explicit}" -eq 0 ]]; then
-                    INSTALL_CLI=0; INSTALL_GUI=0; INSTALL_RUST=1; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
+                    INSTALL_CLI=0; INSTALL_DESKTOP=0; INSTALL_GUI=0; INSTALL_RUST=1; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
                 else
                     INSTALL_RUST=1
                 fi
@@ -387,7 +465,7 @@ parse_args() {
                 ;;
             --node)
                 if [[ "${explicit}" -eq 0 ]]; then
-                    INSTALL_CLI=0; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=1; INSTALL_PYTHON=0; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
+                    INSTALL_CLI=0; INSTALL_DESKTOP=0; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=1; INSTALL_PYTHON=0; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
                 else
                     INSTALL_NODE=1
                 fi
@@ -395,7 +473,7 @@ parse_args() {
                 ;;
             --python)
                 if [[ "${explicit}" -eq 0 ]]; then
-                    INSTALL_CLI=0; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=1; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
+                    INSTALL_CLI=0; INSTALL_DESKTOP=0; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=1; INSTALL_YAZI=0; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
                 else
                     INSTALL_PYTHON=1
                 fi
@@ -403,7 +481,7 @@ parse_args() {
                 ;;
             --yazi)
                 if [[ "${explicit}" -eq 0 ]]; then
-                    INSTALL_CLI=0; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_YAZI=1; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
+                    INSTALL_CLI=0; INSTALL_DESKTOP=0; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_YAZI=1; INSTALL_ASSETS=0; SETUP_SERVICES=0; explicit=1
                 else
                     INSTALL_YAZI=1
                 fi
@@ -411,7 +489,7 @@ parse_args() {
                 ;;
             --assets)
                 if [[ "${explicit}" -eq 0 ]]; then
-                    INSTALL_CLI=0; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_ASSETS=1; SETUP_SERVICES=1; explicit=1
+                    INSTALL_CLI=0; INSTALL_DESKTOP=0; INSTALL_GUI=0; INSTALL_RUST=0; INSTALL_NODE=0; INSTALL_PYTHON=0; INSTALL_YAZI=0; INSTALL_ASSETS=1; SETUP_SERVICES=1; explicit=1
                 else
                     INSTALL_ASSETS=1; SETUP_SERVICES=1
                 fi
@@ -456,6 +534,10 @@ EOF
         setup_cli_packages
     fi
 
+    if [[ "${INSTALL_DESKTOP}" -eq 1 ]]; then
+        setup_desktop_packages
+    fi
+
     if [[ "${INSTALL_GUI}" -eq 1 ]]; then
         setup_gui_packages
     fi
@@ -482,6 +564,33 @@ EOF
 
     log_step "Bootstrap Complete!"
     log_success "System is ready. If you changed your shell or added group permissions, log out and log back in."
+
+    echo -e "\n${C_YELLOW}${C_BOLD}Hardware & Machine-Specific Checklist (review on a new device):${C_RESET}"
+    cat <<EOF
+  1. GPU Passthrough (VFIO / Win11 VM)
+     • Check PCI address & ID:  lspci -nn | grep -iE 'vga|3d|display'
+     • Edit or override env:    VFIO_GPU_PCI_ADDR / VFIO_GPU_PCI_ID in ~/.local/bin/toggle-gpu-passthrough.sh
+  2. Displays & Power Switching (Umbriel)
+     • List connected outputs:  umbriel outputs
+     • Update monitor names:    ~/.config/umbriel/cfg/display.toml
+     • Update panel/AC paths:   PANEL_CONFIG_NAME, PANEL_MODE_KEY, BATTERY_MODE_TOML, MAINS_ONLINE_PATH
+                                in ~/.local/bin/umbriel-power-mode (check /sys/class/power_supply/)
+  3. Audio Output Toggle
+     • List PipeWire sinks:     pactl list short sinks
+     • Update DEV1 / DEV2 in:   ~/.local/bin/toggle-audio.sh
+  4. Keyboard Remapper (Kanata)
+     • List input devices:      ls -la /dev/input/by-id/
+     • Update device paths in:  ~/.config/kanata/kanata.kbd
+  5. Battery / TLP Optimizations (Laptop-specific)
+     • Review PCI/CPU/TLP settings before running:
+       ~/.local/bin/apply-battery-optimizations.sh (currently tuned for Yoga Slim 7 ProX / Ryzen 7 6800HS)
+  6. XDG / User Paths
+     • Review ~/.config/environment.d/01-xdg-base.conf (hardcoded /home/nazhanys paths)
+     • Review ~/.config/umbriel/cfg/keybinds.toml (Mod+Slash & Ctrl+Shift+4 local script paths)
+  7. Windows 11 VM Bridge (Syncthing + SSH)
+     • Update VM name/IP/folder env vars if needed in ~/.local/bin/win-sync-setup.sh & ~/.local/bin/win-build
+     • Also update ~/.local/bin/apply-battery-optimizations.sh PCI state path (0000:01:00.0) if using a different GPU slot
+EOF
 }
 
 main "$@"

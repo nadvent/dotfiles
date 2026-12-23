@@ -6,7 +6,7 @@ After=graphical-session.target
 [Service]
 Type=dbus
 BusName=org.freedesktop.FileManager1
-ExecStart=/home/nazhanys/.local/bin/yazi-filemanager1
+ExecStart=%h/.local/bin/yazi-filemanager1
 Restart=on-failure
 Slice=session.slice
 

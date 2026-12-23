@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Switch Umbriel display refresh rate and blur/shadows automatically on AC/battery."""
+
+import argparse
+import signal
+import subprocess
+import sys
+import time
+
+from gi.repository import Gio, GLib
+
+PANEL_CONFIG_NAME = 'BOE 0x0AA8 Unknown'
+PANEL_MODE_KEY = 'output."BOE 0x0AA8 Unknown".mode'
+BATTERY_MODE_TOML = '"3072x1920@60.000"'
+MAINS_ONLINE_PATH = '/sys/class/power_supply/ADP0/online'
+
+
+def is_on_battery() -> bool:
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        result = bus.call_sync(
+            'org.freedesktop.UPower',
+            '/org/freedesktop/UPower',
+            'org.freedesktop.DBus.Properties',
+            'Get',
+            GLib.Variant('(ss)', ('org.freedesktop.UPower', 'OnBattery')),
+            GLib.VariantType('(v)'),
+            Gio.DBusCallFlags.NONE,
+            2000,
+            None,
+        )
+        return bool(result.unpack()[0])
+    except Exception:
+        pass
+
+    try:
+        with open(MAINS_ONLINE_PATH, 'r', encoding='utf-8') as f:
+            return f.read().strip() == '0'
+    except OSError:
+        return False
+
+
+def panel_connected() -> bool:
+    res = subprocess.run(
+        ['umbriel', 'outputs'],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return res.returncode == 0 and PANEL_CONFIG_NAME in res.stdout
+
+
+def run_umbriel_cfg(args: list[str]) -> bool:
+    res = subprocess.run(
+        ['umbriel', 'config', *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0 and args[0] == 'set':
+        msg = res.stderr.strip() or res.stdout.strip()
+        if msg:
+            print(f'umbriel config {" ".join(args)}: {msg}', file=sys.stderr)
+    return res.returncode == 0
+
+
+def apply_mode(on_battery: bool, retries: int = 5) -> bool:
+    for attempt in range(retries):
+        probe = subprocess.run(['umbriel', 'outputs'], capture_output=True, text=True, check=False)
+        if probe.returncode == 0:
+            break
+        if attempt + 1 < retries:
+            time.sleep(1)
+    else:
+        return False
+
+    ok = True
+    if on_battery:
+        if panel_connected():
+            ok = run_umbriel_cfg(['set', PANEL_MODE_KEY, BATTERY_MODE_TOML]) and ok
+        ok = run_umbriel_cfg(['set', 'appearance.blur.enabled', 'false']) and ok
+        ok = run_umbriel_cfg(['set', 'appearance.shadow.enabled', 'false']) and ok
+    else:
+        run_umbriel_cfg(['unset', PANEL_MODE_KEY])
+        run_umbriel_cfg(['unset', 'appearance.blur.enabled'])
+        run_umbriel_cfg(['unset', 'appearance.shadow.enabled'])
+    return ok
+
+
+def watch_power_changes() -> int:
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+    loop = GLib.MainLoop()
+    last_state = is_on_battery()
+    apply_mode(last_state)
+
+    def on_properties_changed(
+        _connection,
+        _sender_name,
+        _object_path,
+        _interface_name,
+        _signal_name,
+        parameters,
+    ):
+        nonlocal last_state
+        iface, changed, _invalidated = parameters.unpack()
+        if iface == 'org.freedesktop.UPower' and 'OnBattery' in changed:
+            new_state = bool(changed['OnBattery'])
+            if new_state != last_state:
+                last_state = new_state
+                apply_mode(new_state)
+
+    sub_id = bus.signal_subscribe(
+        'org.freedesktop.UPower',
+        'org.freedesktop.DBus.Properties',
+        'PropertiesChanged',
+        '/org/freedesktop/UPower',
+        None,
+        Gio.DBusSignalFlags.NONE,
+        on_properties_changed,
+    )
+
+    def handle_stop(_signum, _frame):
+        loop.quit()
+
+    signal.signal(signal.SIGINT, handle_stop)
+    signal.signal(signal.SIGTERM, handle_stop)
+
+    try:
+        loop.run()
+    finally:
+        bus.signal_unsubscribe(sub_id)
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description='Umbriel AC/Battery display & effects switcher')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--apply', action='store_true', help='Apply current AC/battery state once and exit')
+    group.add_argument('--battery', action='store_true', help='Force battery profile once and exit')
+    group.add_argument('--ac', action='store_true', help='Force AC profile (unset overrides) once and exit')
+    args = parser.parse_args()
+
+    if args.battery:
+        return 0 if apply_mode(True, retries=1) else 1
+    if args.ac:
+        return 0 if apply_mode(False, retries=1) else 1
+    if args.apply:
+        return 0 if apply_mode(is_on_battery(), retries=1) else 1
+    return watch_power_changes()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

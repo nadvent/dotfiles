@@ -65,6 +65,11 @@ blur = false
 enabled = true
 dim = 0.25
 
+# Layer-shell overlays (Rofi, SwayNC, SwayOSD)
+[animation.layers]
+enabled = true
+curve = "spring:1,900"
+
 [animation.border]
 enabled = true
 curve = "spring:1,900"

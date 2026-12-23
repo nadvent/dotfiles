@@ -106,3 +106,5 @@ map D                           toggle_page_mode
 
 # Fullscreen toggle
 map <F11>                       toggle_fullscreen
+
+include hearthrc

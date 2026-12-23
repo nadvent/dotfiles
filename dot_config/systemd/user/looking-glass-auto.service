@@ -1,0 +1,10 @@
+[Unit]
+Description=Launch Looking Glass Client for VM
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionPathExists=/dev/shm/looking-glass
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/looking-glass-client -F
+Slice=app.slice

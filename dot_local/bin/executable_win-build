@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Trigger an MSBuild compilation on the Windows 11 VM from Linux.
+# Flushes local Syncthing sync first so recent edits are guaranteed to be on Windows,
+# then executes win_build.py over SSH on 'win11-vm'.
+
+set -euo pipefail
+
+readonly SYNC_DIR="${AGY_BRIDGE_ROOT:-$HOME/dev/windows}"
+readonly WIN_ROOT="${AGY_BRIDGE_WIN_ROOT:-C:\\dev\\windows}"
+readonly SSH_HOST="${AGY_BRIDGE_SSH_HOST:-win11-vm}"
+readonly BRIDGE_SCRIPTS="${SYNC_DIR}/.agents/scripts"
+
+WAIT_SYNC=1
+PASS_ARGS=()
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") [--no-sync] [target.sln|dir] [-c Debug|Release] [-p x64|Win32] [-t Build|Rebuild|Clean] [-- <extra MSBuild args>]
+
+Examples:
+  $(basename "$0") MyMfcApp/MyMfcApp.sln
+  $(basename "$0") MyMfcApp -c Release -p x64 -t Rebuild
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --no-sync)
+            WAIT_SYNC=0
+            shift
+            ;;
+        *)
+            PASS_ARGS+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if ((WAIT_SYNC == 1)); then
+    echo "==> Flushing Syncthing sync to Windows VM..."
+    python3 -c '
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import bridge_common as bc
+res = bc.syncthing_flush_and_wait(timeout_sec=15.0)
+if res.get("synced"):
+    print("    Synced (100%).")
+else:
+    print(f"    Warning: sync wait ended ({res.get(\"reason\", \"unknown\")}); continuing build anyway.")
+' "$BRIDGE_SCRIPTS"
+fi
+
+# Quote arguments safely for Windows cmd/python execution over SSH
+REMOTE_CMD="$(python3 -c '
+import sys
+win_script = sys.argv[1]
+args = sys.argv[2:]
+def q(s):
+    if not s or any(c in s for c in " \t\"&|<>^"):
+        return "\"" + s.replace("\"", "\\\"") + "\""
+    return s
+print(" ".join(["python", q(win_script)] + [q(a) for a in args]))
+' "${WIN_ROOT}\\.agents\\scripts\\win_build.py" "${PASS_ARGS[@]}")"
+
+echo "==> Running MSBuild on ${SSH_HOST}..."
+exec ssh -o BatchMode=yes -o ConnectTimeout=6 "$SSH_HOST" "$REMOTE_CMD"

@@ -33,28 +33,57 @@ log_step()    { echo -e "\n${C_CYAN}${C_BOLD}==>${C_RESET} ${C_BOLD}$*${C_RESET}
 # ------------------------------------------------------------------------------
 ASSETS=(
     # Custom binaries & scripts in ~/.local/bin
+    "bin|dot_local/bin/env|${TARGET_HOME}/.local/bin/env|0|POSIX shell PATH initialization helper"
+    "bin|dot_local/bin/env.fish|${TARGET_HOME}/.local/bin/env.fish|0|Fish PATH initialization helper"
+    "bin|dot_local/bin/executable_apply-battery-optimizations.sh|${TARGET_HOME}/.local/bin/apply-battery-optimizations.sh|1|Root-level TLP and battery optimization script"
     "bin|dot_local/bin/executable_escape-scratchpad|${TARGET_HOME}/.local/bin/escape-scratchpad|1|Closes active scratchpads in Umbriel"
     "bin|dot_local/bin/executable_ghostty-scratchpad|${TARGET_HOME}/.local/bin/ghostty-scratchpad|1|Dedicated Ghostty scratchpad launcher"
     "bin|dot_local/bin/executable_lg_vm.sh|${TARGET_HOME}/.local/bin/lg_vm.sh|1|Looking Glass client monitor loop for VM"
     "bin|dot_local/bin/executable_qutebrowser-scratchpad|${TARGET_HOME}/.local/bin/qutebrowser-scratchpad|1|Dedicated Qutebrowser quick-search scratchpad"
+    "bin|dot_local/bin/executable_sync-ghostty-tab-theme|${TARGET_HOME}/.local/bin/sync-ghostty-tab-theme|1|Syncs Ghostty tab and GTK CSS theme with Noctalia"
     "bin|dot_local/bin/executable_toggle-audio.sh|${TARGET_HOME}/.local/bin/toggle-audio.sh|1|Switches audio between Speakers and Behringer Interface"
+    "bin|dot_local/bin/executable_toggle-gpu-passthrough.sh|${TARGET_HOME}/.local/bin/toggle-gpu-passthrough.sh|1|Toggles VFIO GPU passthrough for Windows 11 VM"
+    "bin|dot_local/bin/executable_toggle-reading-mode.sh|${TARGET_HOME}/.local/bin/toggle-reading-mode.sh|1|Toggles e-ink paper reading mode shader in Umbriel"
     "bin|dot_local/bin/executable_toggle-scratchpad-browser.sh|${TARGET_HOME}/.local/bin/toggle-scratchpad-browser.sh|1|Quick Search scratchpad toggle helper"
     "bin|dot_local/bin/executable_toggle-scratchpad-ghostty.sh|${TARGET_HOME}/.local/bin/toggle-scratchpad-ghostty.sh|1|Terminal scratchpad toggle helper"
+    "bin|dot_local/bin/executable_umbriel-layout-notify|${TARGET_HOME}/.local/bin/umbriel-layout-notify|1|Umbriel layout change notification daemon"
+    "bin|dot_local/bin/executable_umbriel-power-mode|${TARGET_HOME}/.local/bin/umbriel-power-mode|1|Umbriel AC/battery display and effects switcher"
+    "bin|dot_local/bin/executable_win-build|${TARGET_HOME}/.local/bin/win-build|1|Triggers MSBuild on Windows 11 VM over SSH + Syncthing"
+    "bin|dot_local/bin/executable_win-sync-setup.sh|${TARGET_HOME}/.local/bin/win-sync-setup.sh|1|Linux host setup for Windows 11 VM Syncthing + SSH"
     "bin|dot_local/bin/executable_yazi-filemanager1|${TARGET_HOME}/.local/bin/yazi-filemanager1|1|D-Bus FileManager1 daemon for Yazi in Ghostty"
-    "bin|dot_local/bin/env.fish|${TARGET_HOME}/.local/bin/env.fish|0|Fish PATH initialization helper"
 
     # Desktop Applications in ~/.local/share/applications
     "desktop|dot_local/share/applications/astra.desktop|${TARGET_HOME}/.local/share/applications/astra.desktop|0|Astra audiophile music player desktop entry"
     "desktop|dot_local/share/applications/ghostty-scratchpad.desktop|${TARGET_HOME}/.local/share/applications/ghostty-scratchpad.desktop|0|Ghostty scratchpad desktop entry"
+    "desktop|dot_local/share/applications/rmpc.desktop|${TARGET_HOME}/.local/share/applications/rmpc.desktop|0|RMPC music player desktop entry"
     "desktop|dot_local/share/applications/yazi.desktop|${TARGET_HOME}/.local/share/applications/yazi.desktop|0|Yazi file manager desktop entry"
 
     # Systemd User Services in ~/.config/systemd/user
+    "systemd|dot_config/systemd/user/ghostty-tab-theme.path|${TARGET_HOME}/.config/systemd/user/ghostty-tab-theme.path|0|Watches Noctalia theme files for Ghostty tab sync"
+    "systemd|dot_config/systemd/user/ghostty-tab-theme.service|${TARGET_HOME}/.config/systemd/user/ghostty-tab-theme.service|0|Ghostty tab theme sync oneshot service"
     "systemd|dot_config/systemd/user/kanata.service|${TARGET_HOME}/.config/systemd/user/kanata.service|0|Kanata keyboard remapper user daemon"
+    "systemd|dot_config/systemd/user/looking-glass-auto.path|${TARGET_HOME}/.config/systemd/user/looking-glass-auto.path|0|Watches /dev/shm/looking-glass to launch VM client"
+    "systemd|dot_config/systemd/user/looking-glass-auto.service|${TARGET_HOME}/.config/systemd/user/looking-glass-auto.service|0|Launches Looking Glass client for Windows 11 VM"
+    "systemd|dot_config/systemd/user/mpd-mpris.service.d/override.conf|${TARGET_HOME}/.config/systemd/user/mpd-mpris.service.d/override.conf|0|MPD MPRIS TCP override drop-in"
+    "systemd|dot_config/systemd/user/rmpc-waveform.service|${TARGET_HOME}/.config/systemd/user/rmpc-waveform.service|0|RMPC audio waveform daemon"
+    "systemd|dot_config/systemd/user/umbriel-layout-notify.service|${TARGET_HOME}/.config/systemd/user/umbriel-layout-notify.service|0|Umbriel layout change notification service"
+    "systemd|dot_config/systemd/user/umbriel-power-mode.service|${TARGET_HOME}/.config/systemd/user/umbriel-power-mode.service|0|Umbriel AC/battery display and effects service"
     "systemd|dot_config/systemd/user/yazi-filemanager1.service|${TARGET_HOME}/.config/systemd/user/yazi-filemanager1.service|0|Yazi D-Bus FileManager1 service"
 
     # Additional application configs referenced in scripts
+    "config|dot_config/private_luciole/private_settings.toml|${TARGET_HOME}/.config/luciole/settings.toml|0|Luciole Wayland file manager settings"
     "config|dot_config/qutebrowser/config.py|${TARGET_HOME}/.config/qutebrowser/config.py|0|Main Qutebrowser configuration"
     "config|dot_config/qutebrowser/scratchpad.py|${TARGET_HOME}/.config/qutebrowser/scratchpad.py|0|Qutebrowser quick-search scratchpad config"
+    "config|dot_config/umbriel/theme.toml|${TARGET_HOME}/.config/umbriel/theme.toml|0|Umbriel static theme overrides"
+    "config|dot_config/xdg-desktop-portal/portals.conf|${TARGET_HOME}/.config/xdg-desktop-portal/portals.conf|0|Default XDG desktop portal configuration"
+    "config|dot_config/xdg-desktop-portal/umbriel-portals.conf|${TARGET_HOME}/.config/xdg-desktop-portal/umbriel-portals.conf|0|Umbriel XDG desktop portal configuration"
+    "config|dot_config/xdg-desktop-portal-termfilechooser/config|${TARGET_HOME}/.config/xdg-desktop-portal-termfilechooser/config|0|Terminal file chooser portal configuration"
+    "config|dot_config/xdg-desktop-portal-termfilechooser/executable_yazi-wrapper.sh|${TARGET_HOME}/.config/xdg-desktop-portal-termfilechooser/yazi-wrapper.sh|1|Yazi wrapper for xdg-desktop-portal-termfilechooser"
+    "config|dot_config/environment.d/01-xdg-base.conf|${TARGET_HOME}/.config/environment.d/01-xdg-base.conf|0|XDG base directory environment variables"
+    "config|dot_config/environment.d/10-kde-on-niri.conf|${TARGET_HOME}/.config/environment.d/10-kde-on-niri.conf|0|Qt/Wayland scaling environment variables"
+    "config|dot_config/environment.d/80-gtk-no-btn.conf|${TARGET_HOME}/.config/environment.d/80-gtk-no-btn.conf|0|GTK headerbar decoration layout"
+    "config|dot_config/environment.d/99-electron.conf|${TARGET_HOME}/.config/environment.d/99-electron.conf|0|Electron Ozone Wayland hint"
+    "config|dot_config/environment.d/portals.conf|${TARGET_HOME}/.config/environment.d/portals.conf|0|GTK portal usage flags"
 )
 
 # ------------------------------------------------------------------------------

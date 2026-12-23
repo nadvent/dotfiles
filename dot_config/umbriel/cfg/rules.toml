@@ -190,3 +190,72 @@ blur_optimized = false
 [[layer_rule]]
 match.namespace = "^noctalia-(panel|attached-panel)$"
 dim_behind = 0.25
+
+
+# ------------------------------------------------------------------------------
+# Utility Windows
+# ------------------------------------------------------------------------------
+
+[[window_rule]]
+match.app_id = "^org\\.pulseaudio\\.pavucontrol$"
+default_floating = true
+default_floating_size_px = { width = 880, height = 600 }
+
+# Modular-stack utility window & layer rules (waybar/swaync/rofi/swayosd/satty)
+[[window_rule]]
+match.app_id = "^com\\.gabm\\.satty$"
+default_floating = true
+
+# MMD KM40 Keymap Reference Overlay (toggled via Mod+Slash)
+[[window_rule]]
+match.app_id = "^org\\.gnome\\.Loupe$"
+match.title = "km40_keymap_diagram"
+default_floating = true
+default_floating_size_px = { width = 1540, height = 1040 }
+default_focused = true
+dim_behind = 0.25
+
+[[layer_rule]]
+match.namespace = "^(waybar|primary|laptop)$"
+blur = true
+blur_ignore_alpha = 0.5
+blur_popups = true
+blur_optimized = true
+
+[[layer_rule]]
+match.namespace = "^(swaync-control-center|swaync-notification-window|rofi|swayosd|hearth-popover)$"
+blur = true
+blur_ignore_alpha = 0.5
+blur_popups = true
+blur_optimized = false
+
+[[layer_rule]]
+match.namespace = "^(rofi|swaync-control-center)$"
+dim_behind = 0.25
+
+[[layer_rule]]
+match.namespace = "^hearth-wallpaper$"
+dim_behind = 0.42
+
+
+# ------------------------------------------------------------------------------
+# Quickshell Layer Rules (commented out for future Quickshell config)
+# ------------------------------------------------------------------------------
+
+# [[layer_rule]]
+# match.namespace = "^qs-bar$"
+# blur = true
+# blur_ignore_alpha = 0.5
+# blur_popups = true
+# blur_optimized = true
+#
+# [[layer_rule]]
+# match.namespace = "^qs-(panel|popover|notifications|osd|modal)$"
+# blur = true
+# blur_ignore_alpha = 0.5
+# blur_popups = true
+# blur_optimized = false
+#
+# [[layer_rule]]
+# match.namespace = "^qs-(panel|modal|launcher)$"
+# dim_behind = 0.25

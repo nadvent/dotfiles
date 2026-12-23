@@ -12,9 +12,6 @@
   ;; Caps Lock: Tap -> One-Shot Symbol Layer (1000ms), Hold -> Left Control
   cap (tap-hold-release 200 200 (one-shot 1000 (layer-toggle symbols)) lctl)
 
-  ;; Right Shift: Tap -> Backspace, Hold -> Right Shift
-  rsh (tap-hold-release 180 180 bspc rsft)
-
   ;; Space: Tap -> Space, Hold -> Unified Navigation & Modifiers Layer
   spc_navmod (tap-hold-release 200 200 spc (layer-toggle nav_mod))
 
@@ -43,7 +40,7 @@
   q    w    e    r    t         y    u    i    o    p
   a    s    d    f    g         h    j    k    l    scln
   z    x    c    v    b         n    m    ,    .    /
-  @spc_navmod                   @rsh
+  @spc_navmod                   rsft
 )
 
 ;; --------------------------------------------------------------------------
